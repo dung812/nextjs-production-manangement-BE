@@ -65,6 +65,24 @@ async function init(sql: any) {
     is_active boolean NOT NULL DEFAULT true
   )`;
 
+  // Material categories table
+  await sql`CREATE TABLE IF NOT EXISTS material_categories (
+    id serial PRIMARY KEY,
+    created_date timestamptz NOT NULL DEFAULT now(),
+    last_modified_date timestamptz NOT NULL DEFAULT now(),
+    created_by text,
+    modified_by text,
+    code text UNIQUE NOT NULL,
+    name text NOT NULL,
+    detail_name text NOT NULL,
+    description text,
+    specifications text,
+    safety_stock_number integer NOT NULL DEFAULT 0,
+    unit text NOT NULL DEFAULT 'kg',
+    type text NOT NULL DEFAULT 'raw_material',
+    is_active boolean NOT NULL DEFAULT true
+  )`;
+
   // Ensure required columns exist and rename legacy camelCase columns
   const colsRes = await sql`
     SELECT column_name FROM information_schema.columns
@@ -101,6 +119,41 @@ async function init(sql: any) {
   await ensureColumn('is_active', ['isActive','isactive'], 'boolean NOT NULL DEFAULT true');
   await ensureColumn('description', [], 'text');
   await ensureColumn('specifications', [], 'text');
+
+  // Ensure required columns for material_categories and rename legacy camelCase columns
+  const colsRes2 = await sql`
+    SELECT column_name FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'material_categories'
+  `;
+  const cols2 = Array.isArray(colsRes2) ? colsRes2 : (colsRes2?.rows ?? []);
+  const colNames2 = new Set((cols2 as any[]).map((r: any) => String(r.column_name)));
+
+  async function ensureColumn2(snake: string, aliases: string[], addDefinitionSql: string) {
+    if (colNames2.has(snake)) return;
+    const alias = aliases.find(a => colNames2.has(a));
+    if (alias) {
+      await sql(`ALTER TABLE material_categories RENAME COLUMN ${quoteIdent(alias)} TO ${quoteIdent(snake)}`);
+      colNames2.delete(alias);
+      colNames2.add(snake);
+      return;
+    }
+    await sql(`ALTER TABLE material_categories ADD COLUMN ${quoteIdent(snake)} ${addDefinitionSql}`);
+    colNames2.add(snake);
+  }
+
+  await ensureColumn2('created_date', ['createdDate','createddate'], 'timestamptz NOT NULL DEFAULT now()');
+  await ensureColumn2('last_modified_date', ['lastModifiedDate','lastmodifieddate'], 'timestamptz NOT NULL DEFAULT now()');
+  await ensureColumn2('created_by', ['createdBy','createdby'], 'text');
+  await ensureColumn2('modified_by', ['modifiedBy','modifiedby'], 'text');
+  await ensureColumn2('code', [], 'text UNIQUE NOT NULL');
+  await ensureColumn2('name', [], 'text NOT NULL');
+  await ensureColumn2('detail_name', ['detailName','detailname'], 'text NOT NULL');
+  await ensureColumn2('description', [], 'text');
+  await ensureColumn2('specifications', [], 'text');
+  await ensureColumn2('safety_stock_number', ['safetyStockNumber','safetystocknumber'], 'integer NOT NULL DEFAULT 0');
+  await ensureColumn2('unit', [], `text NOT NULL DEFAULT 'kg'`);
+  await ensureColumn2('type', [], `text NOT NULL DEFAULT 'raw_material'`);
+  await ensureColumn2('is_active', ['isActive','isactive'], 'boolean NOT NULL DEFAULT true');
 
   // Optional seed
   const { seedOnStart } = getConfig();
