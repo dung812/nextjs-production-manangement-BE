@@ -83,6 +83,18 @@ async function init(sql: any) {
     is_active boolean NOT NULL DEFAULT true
   )`;
 
+  // Product categories table
+  await sql`CREATE TABLE IF NOT EXISTS product_categories (
+    id serial PRIMARY KEY,
+    created_date timestamptz NOT NULL DEFAULT now(),
+    last_modified_date timestamptz NOT NULL DEFAULT now(),
+    created_by text,
+    modified_by text,
+    name text UNIQUE NOT NULL,
+    description text,
+    type text NOT NULL DEFAULT 'other'
+  )`;
+
   // Ensure required columns exist and rename legacy camelCase columns
   const colsRes = await sql`
     SELECT column_name FROM information_schema.columns
@@ -154,6 +166,96 @@ async function init(sql: any) {
   await ensureColumn2('unit', [], `text NOT NULL DEFAULT 'kg'`);
   await ensureColumn2('type', [], `text NOT NULL DEFAULT 'raw_material'`);
   await ensureColumn2('is_active', ['isActive','isactive'], 'boolean NOT NULL DEFAULT true');
+
+  // Ensure required columns for product_categories and rename legacy camelCase columns
+  const pcColsRes = await sql`
+    SELECT column_name FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'product_categories'
+  `;
+  const pcCols = Array.isArray(pcColsRes) ? pcColsRes : (pcColsRes?.rows ?? []);
+  const pcColNames = new Set((pcCols as any[]).map((r: any) => String(r.column_name)));
+
+  async function ensurePcColumn(snake: string, aliases: string[], addDefinitionSql: string) {
+    if (pcColNames.has(snake)) return;
+    const alias = aliases.find(a => pcColNames.has(a));
+    if (alias) {
+      await sql(`ALTER TABLE product_categories RENAME COLUMN ${quoteIdent(alias)} TO ${quoteIdent(snake)}`);
+      pcColNames.delete(alias);
+      pcColNames.add(snake);
+      return;
+    }
+    await sql(`ALTER TABLE product_categories ADD COLUMN ${quoteIdent(snake)} ${addDefinitionSql}`);
+    pcColNames.add(snake);
+  }
+
+  await ensurePcColumn('created_date', ['createdDate','createddate'], 'timestamptz NOT NULL DEFAULT now()');
+  await ensurePcColumn('last_modified_date', ['lastModifiedDate','lastmodifieddate'], 'timestamptz NOT NULL DEFAULT now()');
+  await ensurePcColumn('created_by', ['createdBy','createdby'], 'text');
+  await ensurePcColumn('modified_by', ['modifiedBy','modifiedby'], 'text');
+  await ensurePcColumn('name', [], 'text UNIQUE NOT NULL');
+  await ensurePcColumn('description', [], 'text');
+  await ensurePcColumn('type', [], `text NOT NULL DEFAULT 'other'`);
+
+  // BOMs table
+  await sql`CREATE TABLE IF NOT EXISTS boms (
+    id serial PRIMARY KEY,
+    created_date timestamptz NOT NULL DEFAULT now(),
+    last_modified_date timestamptz NOT NULL DEFAULT now(),
+    created_by text,
+    modified_by text,
+    root_product_id integer NOT NULL,
+    product_id integer,
+    product_part_path text NOT NULL,
+    quantity_of_prod integer NOT NULL DEFAULT 0,
+    material_id text NOT NULL,
+    quantity_of_materials integer NOT NULL DEFAULT 0,
+    tile_hh text,
+    application_date date,
+    end_date date,
+    tk_vat_tu text,
+    tkh text,
+    parent_id integer,
+    deleted_at timestamptz
+  )`;
+
+  // Ensure required columns for boms and rename legacy camelCase columns
+  const bColsRes = await sql`
+    SELECT column_name FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'boms'
+  `;
+  const bCols = Array.isArray(bColsRes) ? bColsRes : (bColsRes?.rows ?? []);
+  const bColNames = new Set((bCols as any[]).map((r: any) => String(r.column_name)));
+
+  async function ensureBomColumn(snake: string, aliases: string[], addDefinitionSql: string) {
+    if (bColNames.has(snake)) return;
+    const alias = aliases.find(a => bColNames.has(a));
+    if (alias) {
+      await sql(`ALTER TABLE boms RENAME COLUMN ${quoteIdent(alias)} TO ${quoteIdent(snake)}`);
+      bColNames.delete(alias);
+      bColNames.add(snake);
+      return;
+    }
+    await sql(`ALTER TABLE boms ADD COLUMN ${quoteIdent(snake)} ${addDefinitionSql}`);
+    bColNames.add(snake);
+  }
+
+  await ensureBomColumn('created_date', ['createdDate','createddate'], 'timestamptz NOT NULL DEFAULT now()');
+  await ensureBomColumn('last_modified_date', ['lastModifiedDate','lastmodifieddate'], 'timestamptz NOT NULL DEFAULT now()');
+  await ensureBomColumn('created_by', ['createdBy','createdby'], 'text');
+  await ensureBomColumn('modified_by', ['modifiedBy','modifiedby'], 'text');
+  await ensureBomColumn('root_product_id', ['rootProductId','rootproductid'], 'integer NOT NULL');
+  await ensureBomColumn('product_id', ['productId','productid'], 'integer');
+  await ensureBomColumn('product_part_path', ['productPartPath','productpartpath'], 'text NOT NULL');
+  await ensureBomColumn('quantity_of_prod', ['quantityOfProd','quantityofprod'], 'integer NOT NULL DEFAULT 0');
+  await ensureBomColumn('material_id', ['materialId','materialid'], 'text NOT NULL');
+  await ensureBomColumn('quantity_of_materials', ['quantityOfMaterials','quantityofmaterials'], 'integer NOT NULL DEFAULT 0');
+  await ensureBomColumn('tile_hh', ['tileHH','tilehh'], 'text');
+  await ensureBomColumn('application_date', ['applicationDate','applicationdate'], 'date');
+  await ensureBomColumn('end_date', ['endDate','enddate'], 'date');
+  await ensureBomColumn('tk_vat_tu', ['tkVatTu','tkvattu'], 'text');
+  await ensureBomColumn('tkh', ['tkh'], 'text');
+  await ensureBomColumn('parent_id', ['parentId','parentid'], 'integer');
+  await ensureBomColumn('deleted_at', ['deletedAt','deletedat'], 'timestamptz');
 
   // Optional seed
   const { seedOnStart } = getConfig();

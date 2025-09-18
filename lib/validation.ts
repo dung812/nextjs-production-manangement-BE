@@ -33,3 +33,33 @@ export const MaterialCategoryCreateSchema = z.object({
   isActive: z.boolean().default(true)
 });
 export const MaterialCategoryUpdateSchema = MaterialCategoryCreateSchema.partial();
+
+// Product Category
+export const ProductCategoryTypeEnum = z.enum(['electronics','mechanical','chemical','textile','food','automotive','construction','medical','packaging','other']);
+export const ProductCategoryCreateSchema = z.object({
+  createdBy: z.string().nullable().optional(),
+  modifiedBy: z.string().nullable().optional(),
+  name: z.string().min(1),
+  description: z.string().nullable().optional(),
+  type: ProductCategoryTypeEnum.default('other')
+});
+export const ProductCategoryUpdateSchema = ProductCategoryCreateSchema.partial();
+
+// BOM
+export const BomCreateSchema = z.object({
+  createdBy: z.string().nullable().optional(),
+  modifiedBy: z.string().nullable().optional(),
+  rootProductId: z.number().int().positive(),
+  productId: z.number().int().positive().nullable().optional(),
+  productPartPath: z.string().min(1),
+  quantityOfProd: z.number().int().nonnegative().default(0),
+  materialId: z.string().min(1),
+  quantityOfMaterials: z.number().int().nonnegative().default(0),
+  tileHH: z.string().nullable().optional(),
+  applicationDate: z.string().nullable().optional(),
+  endDate: z.string().nullable().optional(),
+  tkVatTu: z.string().nullable().optional(),
+  tkh: z.string().nullable().optional(),
+  parentId: z.number().int().positive().nullable().optional()
+});
+export const BomUpdateSchema = BomCreateSchema.partial();
